@@ -1,0 +1,444 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Cargo Auctions API (reconstructed)",
+    "version": "0.0.0",
+    "description": "Reconstructed contract for the frontend test assignment. Field names and enum values are inferred from the task PDF and are the source of truth for the MSW mocks and TypeScript types in this repo."
+  },
+  "paths": {
+    "/auctions/list": {
+      "post": {
+        "operationId": "listAuctions",
+        "summary": "List auctions",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AuctionListRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paginated list of auctions",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuctionListResponse" }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auctions/{auctionUuid}": {
+      "get": {
+        "operationId": "getAuction",
+        "summary": "Auction detail",
+        "parameters": [
+          {
+            "name": "auctionUuid",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Auction detail",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuctionDetail" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auctions/{auctionUuid}/bets": {
+      "get": {
+        "operationId": "listBets",
+        "summary": "List bets of an auction",
+        "parameters": [
+          {
+            "name": "auctionUuid",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bets of the auction",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BetsResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "placeBet",
+        "summary": "Place a bet",
+        "parameters": [
+          {
+            "name": "auctionUuid",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PlaceBetRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bet accepted",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PlaceBetResponse" }
+              }
+            }
+          },
+          "409": {
+            "description": "Bidding is not allowed for this auction",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AucType": {
+        "type": "string",
+        "enum": ["Request", "Up", "Down", "FixPrice"],
+        "description": "Request: request for price. Up: english (ascending). Down: dutch (descending). FixPrice: buy at fixed price."
+      },
+      "AuctionStatus": {
+        "type": "string",
+        "enum": ["planned", "trading", "completed", "cancelled"]
+      },
+      "UserTradingStatus": {
+        "type": "string",
+        "enum": ["leading", "losing", "winner", "loser", "none"],
+        "description": "Trading status of the current user in this auction."
+      },
+      "BodyType": {
+        "type": "string",
+        "enum": ["tent", "refrigerator", "isothermal", "flatbed", "container", "van"]
+      },
+      "AuctionListRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pagination": { "$ref": "#/components/schemas/PaginationRequest" },
+          "filters": { "$ref": "#/components/schemas/AuctionFilters" },
+          "sort": {
+            "type": "string",
+            "enum": ["current_price", "-current_price", "load_date", "-load_date"],
+            "nullable": true
+          }
+        }
+      },
+      "PaginationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "page": { "type": "integer", "minimum": 1, "default": 1 },
+          "page_size": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+        },
+        "required": ["page", "page_size"]
+      },
+      "AuctionFilters": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "All fields optional. Absent/null => not applied.",
+        "properties": {
+          "cargo_num": { "type": "string", "nullable": true },
+          "status": { "$ref": "#/components/schemas/AuctionStatus", "nullable": true },
+          "statuses": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AuctionStatus" },
+            "nullable": true
+          },
+          "auc_type": { "$ref": "#/components/schemas/AucType", "nullable": true },
+          "load_city": { "type": "string", "nullable": true },
+          "unload_city": { "type": "string", "nullable": true },
+          "load_date_from": { "type": "string", "format": "date", "nullable": true },
+          "load_date_to": { "type": "string", "format": "date", "nullable": true },
+          "is_available": { "type": "boolean", "nullable": true },
+          "is_bidder": { "type": "boolean", "nullable": true },
+          "price_from": { "type": "number", "nullable": true },
+          "price_to": { "type": "number", "nullable": true }
+        }
+      },
+      "AuctionListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "total", "page", "page_size"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AuctionListItem" }
+          },
+          "total": { "type": "integer" },
+          "page": { "type": "integer" },
+          "page_size": { "type": "integer" }
+        }
+      },
+      "RoutePoint": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "city", "date"],
+        "properties": {
+          "kind": { "type": "string", "enum": ["load", "unload"] },
+          "city": { "type": "string" },
+          "address": { "type": "string", "nullable": true },
+          "date": { "type": "string", "format": "date", "nullable": true }
+        }
+      },
+      "Cargo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "weight_kg", "volume_m3", "body_type"],
+        "properties": {
+          "name": { "type": "string" },
+          "weight_kg": { "type": "number" },
+          "volume_m3": { "type": "number", "nullable": true },
+          "body_type": { "$ref": "#/components/schemas/BodyType" }
+        }
+      },
+      "Trading": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["can_set_bet", "has_my_bet", "user_status"],
+        "properties": {
+          "can_set_bet": { "type": "boolean" },
+          "has_my_bet": { "type": "boolean" },
+          "user_status": { "$ref": "#/components/schemas/UserTradingStatus" },
+          "current_price": { "type": "number", "nullable": true },
+          "available_price": { "type": "number", "nullable": true },
+          "min_price": { "type": "number", "nullable": true },
+          "max_price": { "type": "number", "nullable": true },
+          "bid_step": { "type": "number", "nullable": true }
+        }
+      },
+      "AuctionListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["uuid", "cargo_num", "auc_type", "status", "trading", "load_city", "unload_city", "cargo", "currency", "is_available", "is_bidder"],
+        "properties": {
+          "uuid": { "type": "string", "format": "uuid" },
+          "cargo_num": { "type": "string" },
+          "auc_type": { "$ref": "#/components/schemas/AucType" },
+          "status": { "$ref": "#/components/schemas/AuctionStatus" },
+          "trading": { "$ref": "#/components/schemas/Trading" },
+          "load_city": { "type": "string" },
+          "unload_city": { "type": "string" },
+          "load_date": { "type": "string", "format": "date", "nullable": true },
+          "unload_date": { "type": "string", "format": "date", "nullable": true },
+          "cargo": { "$ref": "#/components/schemas/Cargo" },
+          "current_price": { "type": "number", "nullable": true },
+          "price_per_km": { "type": "number", "nullable": true },
+          "bid_step": { "type": "number", "nullable": true },
+          "currency": { "type": "string", "enum": ["RUB", "USD", "EUR"] },
+          "is_available": { "type": "boolean" },
+          "is_bidder": { "type": "boolean" }
+        }
+      },
+      "Organizer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "inn": { "type": "string", "nullable": true },
+          "rating": { "type": "number", "nullable": true }
+        }
+      },
+      "Contacts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "person": { "type": "string", "nullable": true },
+          "phone": { "type": "string", "nullable": true },
+          "email": { "type": "string", "nullable": true }
+        }
+      },
+      "Payment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["vat_included"],
+        "properties": {
+          "vat_included": { "type": "boolean" },
+          "delay_days": { "type": "integer", "nullable": true },
+          "terms": { "type": "string", "nullable": true }
+        }
+      },
+      "VehicleRequirements": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body_types": { "type": "array", "items": { "$ref": "#/components/schemas/BodyType" } },
+          "temperature_mode": { "type": "string", "nullable": true },
+          "loading_type": { "type": "string", "nullable": true }
+        }
+      },
+      "MyBet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["price", "rank", "is_winner"],
+        "properties": {
+          "price": { "type": "number" },
+          "rank": { "type": "integer", "nullable": true },
+          "is_winner": { "type": "boolean" }
+        }
+      },
+      "AuctionDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["uuid", "cargo_num", "auc_type", "status", "organizer", "route", "cargo", "payment", "trading", "currency", "flags"],
+        "properties": {
+          "uuid": { "type": "string", "format": "uuid" },
+          "cargo_num": { "type": "string" },
+          "auc_type": { "$ref": "#/components/schemas/AucType" },
+          "status": { "$ref": "#/components/schemas/AuctionStatus" },
+          "organizer": { "$ref": "#/components/schemas/Organizer" },
+          "contacts": { "oneOf": [{ "$ref": "#/components/schemas/Contacts" }], "nullable": true },
+          "route": { "type": "array", "items": { "$ref": "#/components/schemas/RoutePoint" } },
+          "distance_km": { "type": "number", "nullable": true },
+          "cargo": { "$ref": "#/components/schemas/Cargo" },
+          "vehicle_requirements": { "oneOf": [{ "$ref": "#/components/schemas/VehicleRequirements" }], "nullable": true },
+          "payment": { "$ref": "#/components/schemas/Payment" },
+          "trading": { "$ref": "#/components/schemas/Trading" },
+          "my_bet": { "oneOf": [{ "$ref": "#/components/schemas/MyBet" }], "nullable": true },
+          "currency": { "type": "string", "enum": ["RUB", "USD", "EUR"] },
+          "flags": { "$ref": "#/components/schemas/AuctionFlags" }
+        }
+      },
+      "AuctionFlags": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["can_set_bet", "hide_bets_history", "hide_points_address_and_contacts", "no_view_cargo_price"],
+        "properties": {
+          "can_set_bet": { "type": "boolean" },
+          "hide_bets_history": { "type": "boolean" },
+          "hide_points_address_and_contacts": { "type": "boolean" },
+          "no_view_cargo_price": { "type": "boolean" }
+        }
+      },
+      "Bet": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["uuid", "carrier", "price", "price_no_vat", "rank", "is_winner", "is_cancelled", "created_at"],
+        "properties": {
+          "uuid": { "type": "string", "format": "uuid" },
+          "carrier": { "type": "string" },
+          "price": { "type": "number", "description": "price with VAT" },
+          "price_no_vat": { "type": "number" },
+          "rank": { "type": "integer", "nullable": true },
+          "is_winner": { "type": "boolean" },
+          "is_cancelled": { "type": "boolean" },
+          "cancel_reason": { "type": "string", "nullable": true },
+          "is_mine": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "BetsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["items", "participants_count", "hidden"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Bet" } },
+          "participants_count": { "type": "integer" },
+          "hidden": { "type": "boolean", "description": "true when hide_bets_history is on; items is empty in that case" }
+        }
+      },
+      "PlaceBetRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["price"],
+        "properties": {
+          "price": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      },
+      "PlaceBetResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bet", "trading"],
+        "properties": {
+          "bet": { "$ref": "#/components/schemas/Bet" },
+          "trading": { "$ref": "#/components/schemas/Trading" }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["loc", "msg", "type"],
+        "properties": {
+          "loc": { "type": "array", "items": { "anyOf": [{ "type": "string" }, { "type": "integer" }] } },
+          "msg": { "type": "string" },
+          "type": { "type": "string" }
+        }
+      },
+      "HTTPValidationError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["detail"],
+        "properties": {
+          "detail": { "type": "array", "items": { "$ref": "#/components/schemas/ValidationError" } }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["detail"],
+        "properties": {
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  }
+}
